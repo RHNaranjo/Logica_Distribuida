@@ -8,6 +8,9 @@ import (
 	"time"
 
 	"github.com/segmentio/kafka-go"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -23,6 +26,12 @@ const (
 	tiempoPublicar   = 3 * time.Second // No detener aunque Kafka no responda
 	limitePorOmision = 20
 	limiteMaximo     = 200
+)
+
+// Contar las resoluciones (Prometheus = logica_resoluciones_total)
+var resoluciones, _ = otel.Meter("logica/modulos").Int64Counter(
+	"logica.resoluciones",
+	metric.WithDescription("Entradas que resolvió cada módulo"),
 )
 
 // Esto sí cambia entre los distintos módulos
@@ -54,6 +63,12 @@ func (c *Controlador) Resolver(ctx context.Context, peticion *structpb.Struct) (
 	}
 
 	resultado, errResolver := c.resolver(entrada)
+
+	// Sumar uno con el módulo y si salió bien
+	resoluciones.Add(ctx, 1, metric.WithAttributes(
+		attribute.String("modulo", c.modulo),
+		attribute.Bool("ok", errResolver == nil),
+	))
 
 	// Anotar los intentos que funcionaron o no
 	c.anotar(ctx, entrada, resultado, errResolver)
