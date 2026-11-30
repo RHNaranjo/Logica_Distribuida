@@ -51,6 +51,14 @@ type Controlador struct {
 }
 
 func NuevoControlador(modulo, instancia string, repo *historial.Repo, eventos *kafka.Writer, resolver Resolutor) *Controlador {
+	// Crear las dos series en cero para que Prometheus vea la primera subida
+	for _, ok := range []bool{true, false} {
+		resoluciones.Add(context.Background(), 0, metric.WithAttributes(
+			attribute.String("modulo", modulo),
+			attribute.Bool("ok", ok),
+		))
+	}
+
 	return &Controlador{modulo: modulo, instancia: instancia, repo: repo, eventos: eventos, resolver: resolver}
 }
 
