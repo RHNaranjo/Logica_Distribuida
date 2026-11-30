@@ -24,6 +24,15 @@
    { muestra: "Z" },
  ];
 
+ // Variables en minúscula, como en las valuaciones de ejemplo
+ const variables: Tecla[] = [
+   { muestra: "p" },
+   { muestra: "q" },
+   { muestra: "r" },
+   { muestra: "s" },
+   { muestra: "t" },
+ ];
+
  // Símbolos y conectores 
  const conectores: Tecla[] = [
    { muestra: "~", titulo: "negación" },
@@ -44,13 +53,13 @@ const acciones: Tecla[] = [
  export const teclados: Record<string, Teclado> = {
    tablas: {
      campo: "formula",
-     filas: [letras, conectores, acciones],
+     filas: [variables, conectores, acciones],
    },
 
    mundos: {
      campo: "formula",
      filas: [
-       letras,
+       variables,
        conectores,
        // Símbolos de lógica modal 
        [
