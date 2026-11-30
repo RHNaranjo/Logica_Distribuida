@@ -2,7 +2,7 @@ package middleware
 
 import (
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 	"sync/atomic"
 	"time"
@@ -34,8 +34,14 @@ func ConLog(nodo string, siguiente http.Handler) http.Handler {
 			peticion = "-"
 		}
 
-		// [tablas-0] p8 GET /salud (1.23ms)
-		log.Printf("[%s] %s %s %s (%s)", nodo, peticion, r.Method, r.URL.Path, time.Since(inicio))
+		// Con el contexto de la petición el log lleva el trace_id
+		slog.InfoContext(r.Context(), "petición HTTP",
+			"nodo", nodo,
+			"peticion", peticion,
+			"metodo", r.Method,
+			"ruta", r.URL.Path,
+			"duracion", time.Since(inicio).String(),
+		)
 	})
 }
 

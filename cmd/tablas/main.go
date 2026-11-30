@@ -19,7 +19,7 @@ import (
 const puertoPorOmision = 9011
 
 func main() {
-	// Arrancar las trazas antes que todo lo demás
+	// Arrancar la observabilidad antes que todo lo demás
 	apagar, err := observabilidad.Iniciar(context.Background(), tablas.Nombre, config.NombreInstancia(tablas.Nombre))
 	if err != nil {
 		log.Fatalf("[ERROR] %v", err)

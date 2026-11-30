@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"log/slog"
 	"net"
 	"os"
 	"os/signal"
@@ -13,6 +14,7 @@ import (
 	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/health"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
@@ -20,6 +22,7 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/peer"
 	"google.golang.org/grpc/reflection"
+	"google.golang.org/grpc/status"
 
 	"logica/internal/rpc"
 	"logica/internal/tlsx"
@@ -114,8 +117,22 @@ func interceptor(nombre string) grpc.UnaryServerInterceptor {
 
 		resp, err := handler(ctx, req)
 
-		// EJEMPLO: [tablas-0] p8 /logica.Modulo/Resolver de middleware (1.2ms)
-		log.Printf("[%s] %s %s de %s (%s)", nombre, peticion, info.FullMethod, cliente, time.Since(inicio))
+		// Subir el nivel si la llamada falló
+		codigo := status.Code(err)
+		nivel := slog.LevelInfo
+		if codigo != codes.OK {
+			nivel = slog.LevelWarn
+		}
+
+		// Con ctx el log lleva el trace_id del span de esta llamada
+		slog.Log(ctx, nivel, "llamada gRPC",
+			"instancia", nombre,
+			"peticion", peticion,
+			"metodo", info.FullMethod,
+			"cliente", cliente,
+			"codigo", codigo.String(),
+			"duracion", time.Since(inicio).String(),
+		)
 
 		return resp, err
 	}
