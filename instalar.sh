@@ -1,100 +1,99 @@
 #!/usr/bin/env bash
+# Instalar lo necesario y levantar todo el sistema en minikube
 
-# Para cuando falle el código
+# Detenerse en el primer error
 set -euo pipefail
 
-# Trabajar siempre desde la carpeta del script, para que docker compose
-# encuentre docker-compose.yml sin importar desde dónde se llame
+# Trabajar desde la carpeta del script
 cd "$(dirname "$0")"
 
-# Colores para la terminal
 VERDE='\033[0;32m'
 AMARILLO='\033[1;33m'
 SIN_COLOR='\033[0m'
 
-# Log de algo correcto
 log() {
   echo -e "${VERDE}==>${SIN_COLOR} $1"
 }
 
-# Log de error o advertencia
 advertir() {
   echo -e "${AMARILLO}==> AVISO:${SIN_COLOR} $1"
 }
 
-# Verificar si estamos en fedora (Max dijo que tenía Fedora)
-if [ ! -f /etc/os-release ] || ! grep -q '^ID=fedora' /etc/os-release; then
-  echo "[ERROR] Esto sólo funciona para Fedora, que no se detectó en /etc/os-release"
-  exit 1
-fi
+case "$(uname -s)" in
+Darwin)
+  log "macOS detectado"
 
-log "Fedora detectado. Comenzando la instalación!"
+  if ! command -v brew &>/dev/null; then
+    echo "[ERROR] Hace falta Homebrew: https://brew.sh"
+    exit 1
+  fi
 
-# Actualizar
-sudo dnf upgrade --refresh -y
+  # QEMU para la VM, socket_vmnet para su red
+  brew install qemu socket_vmnet minikube kubectl openssl grpcurl
 
-# Git, curl  y dnf-plugins-core (dnf config-manager)
-sudo dnf install -y git curl dnf-plugins-core
+  # La red de la VM necesita root
+  sudo brew services start socket_vmnet
+  DRIVER=qemu
+  ;;
 
-# Docker Engine y COmpose
-if command -v docker &>/dev/null; then
-  log "Docker ya está instalado en esta computadora (versión: $(docker --version))."
-else
-  log "Instalando Docker Engine..."
+Linux)
+  if ! grep -q '^ID=fedora' /etc/os-release; then
+    echo "[ERROR] En Linux sólo se soporta Fedora"
+    exit 1
+  fi
 
-  # Repositorio de Docker para Fedora
-  sudo dnf config-manager addrepo --from-repofile=https://download.docker.com/linux/fedora/docker-ce.repo
+  log "Fedora detectado"
 
-  # Instalar el motor, la CLI, los contenedores, docker compose y Dockerfile multi-stage
-  sudo dnf install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
-fi
+  # libvirt y KVM, como el Vagrantfile de la clase
+  sudo dnf install -y @virtualization make openssl curl
+  sudo systemctl enable --now libvirtd
 
-# Arrancar Docker ahora y en cada reinicio (fuera del "if": si Docker ya
-# estaba instalado pero apagado, también hay que prenderlo)
-sudo systemctl enable --now docker
-
-# Instalar go
-VERSION_GO="1.26.4"
-
-if command -v go &>/dev/null && [[ "$(go version)" == *"go$VERSION_GO"* ]]; then
-  log "Go ${VERSION_GO} ya está instalado."
-else
-  log "Instalando Go ${VERSION_GO}..."
-
-  # Ver arquitectura de la computadora
+  # minikube y kubectl no vienen en los repositorios de Fedora
   case "$(uname -m)" in
-  x86_64) ARQUITECTURA_GO="amd64" ;;
-  aarch64) ARQUITECTURA_GO="arm64" ;;
+  x86_64) ARQ=amd64 ;;
+  aarch64) ARQ=arm64 ;;
   *)
-    echo "[ERROR] Arquitectura no soportada por este script: $(uname -m)"
+    echo "[ERROR] Arquitectura no soportada: $(uname -m)"
     exit 1
     ;;
   esac
 
-  TARBALL="go${VERSION_GO}.linux-${ARQUITECTURA_GO}.tar.gz"
+  if ! command -v minikube &>/dev/null; then
+    log "Instalando minikube..."
+    curl -fsSLo /tmp/minikube "https://storage.googleapis.com/minikube/releases/latest/minikube-linux-${ARQ}"
+    sudo install /tmp/minikube /usr/local/bin/minikube
+  fi
 
-  curl -fsSL "https://go.dev/dl/${TARBALL}" -o "/tmp/${TARBALL}"
+  if ! command -v kubectl &>/dev/null; then
+    log "Instalando kubectl..."
+    curl -fsSLo /tmp/kubectl "https://dl.k8s.io/release/$(curl -fsSL https://dl.k8s.io/release/stable.txt)/bin/linux/${ARQ}/kubectl"
+    sudo install /tmp/kubectl /usr/local/bin/kubectl
+  fi
 
-  # Borrar instalaciones previas
-  sudo rm -rf /usr/local/go
-  sudo tar -C /usr/local -xzf "/tmp/${TARBALL}"
-  rm "/tmp/${TARBALL}"
+  # El grupo nuevo sólo cuenta en una sesión nueva
+  if ! id -nG | grep -qw libvirt; then
+    sudo usermod -aG libvirt "$USER"
+    advertir "Se agregó $USER al grupo libvirt. Cierra sesión, vuelve a entrar y corre ./instalar.sh otra vez"
+    exit 0
+  fi
 
-  # Go para cualquier usuario en cualquier sesión de terminal
-  echo 'export PATH=$PATH:/usr/local/go/bin' | sudo tee /etc/profile.d/go.sh >/dev/null
+  DRIVER=kvm2
+  ;;
 
-  export PATH=$PATH:/usr/local/go/bin
+*)
+  echo "[ERROR] Sistema no soportado: $(uname -s)"
+  exit 1
+  ;;
+esac
+
+# Credenciales de ejemplo si no hay .env
+if [ ! -f .env ]; then
+  cp .env.example .env
+  advertir "Se creó .env a partir de .env.example"
 fi
 
-log "Versión de Go activa: $(go version)"
+log "Levantando el clúster y desplegando (la primera vez tarda varios minutos)..."
+make todo DRIVER="$DRIVER"
 
-# Construir y levantar todo
-log "Construyendo las imágenes (esto tarda varios minutos la primera vez)..."
-sudo docker compose build
-
-log "Levantando los 7 contenedores..."
-sudo docker compose up -d
-
-log "Listo. Verifica con: sudo docker compose ps"
-log "Página en: http://localhost:8000"
-log "Estado en: http://localhost:8000/api/estado"
+log "Listo. Corre 'make abrir' y entra a http://localhost:8000"
+log "Grafana: 'make grafana' y http://localhost:3000 (admin / admin)"

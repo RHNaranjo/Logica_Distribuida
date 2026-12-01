@@ -48,3 +48,7 @@ grafana:
 # Abrir la página en localhost:8000
 abrir:
 	kubectl port-forward svc/nginx-gateway 8000:8000
+
+# Todo desde cero: clúster, certificados, imagen y despliegue
+todo: cluster certificados imagen desplegar reiniciar
+	kubectl wait --for=condition=available deployment --all --timeout=5m

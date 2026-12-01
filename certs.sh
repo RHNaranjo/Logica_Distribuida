@@ -3,6 +3,12 @@
 
 set -e
 
+# No regenerar: los pods ya cargaron estos certificados
+if [ -f certs/ca.crt ]; then
+  echo "certs/ ya existe; bórrala para generar certificados nuevos"
+  exit 0
+fi
+
 mkdir -p certs
 cd certs
 
