@@ -22,26 +22,24 @@ function lineas(texto: string): string[] {
     .filter(Boolean);
 }
 
-// "q | MP | 1,3" => 
-//  formula: "q"
-//  regla: "MP" (mundo posible)
-//  referencia: [1,3]
+// "p | q | AD | 1" => formula "p | q", regla "AD", referencias [1]
+// Se lee de derecha a izquierda porque la fórmula también puede tener |
 function parsearPaso(linea: string) {
   const partes = linea.split("|").map((parte) => parte.trim());
 
-  const paso: { formula: string; regla: string; referencias?: number[] } = {
-    formula: partes[0] ?? "",
-    regla: (partes[1] ?? "").toUpperCase(),
-  };
-
-  if (partes[2]) {
-    paso.referencias = partes[2]
+  // Si lo último son números, son las referencias
+  let referencias: number[] | undefined;
+  if (partes.length > 2 && /^[\d,\s]+$/.test(partes[partes.length - 1])) {
+    referencias = partes
+      .pop()!
       .split(",")
       .map((numero) => Number(numero.trim()))
       .filter((numero) => !Number.isNaN(numero));
   }
 
-  return paso;
+  const regla = (partes.pop() ?? "").toUpperCase();
+
+  return { formula: partes.join(" | "), regla, referencias };
 }
 
 export const modulos: Modulo[] = [
@@ -130,7 +128,7 @@ export const modulos: Modulo[] = [
         etiqueta: "Pasos",
         tipo: "area",
         inicial: "p -> q | PREMISA\nq -> r | PREMISA\np | PREMISA\nq | MP | 1,3\nr | MP | 2,4",
-        ayuda: "formula | REGLA | referencias (las referencias comienzan en el 1)",
+        ayuda: "formula | REGLA | referencias (desde 1). Reglas: PREMISA MP MT SH SD SIMP CONJ AD DN IU IE",
       },
     ],
     construirEntrada: (v) => ({

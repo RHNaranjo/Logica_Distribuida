@@ -6,6 +6,7 @@ import { teclados } from "../teclados"
 import { Teclado } from "./Teclado"
 import { TablaVerdad, type Tabla } from "./TablaVerdad";
 import { ResultadoMundos, type Evaluacion } from "./ResultadoMundos";
+import { ResultadoDeduccion, type Verificacion } from "./ResultadoDeduccion";
 
 // arranca los campos con sus valores de ejemplo 
 function valoresIniciales(modulo: Modulo): Record<string, string> {
@@ -154,11 +155,13 @@ export function PanelModulo({ modulo }: { modulo: Modulo }) {
               ))}
             </p>
 
-            {/* Tablas y mundos se dibujan; lo demás se muestra como JSON */}
+            {/* Cada módulo dibuja su resultado; los errores se muestran como JSON */}
             {modulo.id === "tablas" && respuesta.ok ? (
               <TablaVerdad tabla={(respuesta.datos as { resultado: Tabla }).resultado} />
             ) : modulo.id === "mundos" && respuesta.ok ? (
               <ResultadoMundos evaluacion={(respuesta.datos as { resultado: Evaluacion }).resultado} />
+            ) : modulo.id === "deduccion" && respuesta.ok ? (
+              <ResultadoDeduccion verificacion={(respuesta.datos as { resultado: Verificacion }).resultado} />
             ) : (
               <pre className="max-h-80 overflow-auto rounded bg-slate-900 p-3 font-mono text-xs text-slate-100">
                 {JSON.stringify(respuesta.datos, null, 2)}

@@ -20,7 +20,7 @@ func Resolver(entrada json.RawMessage) (any, error) {
 
 	// Leer lo que se mandó
 	if err := json.Unmarshal(entrada, &e); err != nil {
-		return nil, fmt.Errorf("la entrada debe ser {\"formula\": \"...\": %w}", err)
+		return nil, fmt.Errorf("la entrada debe ser {\"formula\": \"...\"}: %w", err)
 	}
 
 	// Convertir el texto en un árbol

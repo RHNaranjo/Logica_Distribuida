@@ -77,8 +77,9 @@ const acciones: Tecla[] = [
        conectores,
        [
          { muestra: "↵", inserta: "\n", titulo: "siguiente paso" },
-         { muestra: "∀", titulo: "universal (sigue pendiente)" },
-         { muestra: "∃", titulo: "existencial (sigue pendiente)" },
+         { muestra: "∀", titulo: "para todo" },
+         { muestra: "∃", titulo: "existe" },
+         { muestra: "x", titulo: "variable del cuantificador" },
        ],
        acciones,
      ],
