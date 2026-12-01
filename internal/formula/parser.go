@@ -131,7 +131,7 @@ func (p *parser) conjuncion() (Formula, error) {
 	return ant, nil
 }
 
-// ~, [], <>, que sólo modifican la variable a su derecha
+// ~, [], <>, ∀x, ∃x, que sólo modifican la variable a su derecha
 // Se llaman a sí mismos para formar ~~p, ~[]p, []<>~p
 func (p *parser) modBasicos() (Formula, error) {
 	switch p.tokenActual().tipo {
@@ -161,6 +161,27 @@ func (p *parser) modBasicos() (Formula, error) {
 		}
 
 		return Posible{modificada}, nil
+
+	case tokenParaTodo, tokenExiste:
+		cuantificador := p.avanzarToken()
+
+		// Después de ∀ o ∃ va la variable que se cuantifica
+		variable := p.tokenActual()
+		if variable.tipo != tokenVariable {
+			return nil, fmt.Errorf("[ERROR] Falta la variable después de %s", cuantificador.texto)
+		}
+		p.avanzarToken()
+
+		cuerpo, err := p.modBasicos()
+		if err != nil {
+			return nil, err
+		}
+
+		if cuantificador.tipo == tokenParaTodo {
+			return ParaTodo{variable.texto, cuerpo}, nil
+		}
+
+		return Existe{variable.texto, cuerpo}, nil
 	}
 
 	return p.atomo()

@@ -39,7 +39,7 @@ func TestEscanear(t *testing.T) {
 }
 
 func TestEscanearErrores(t *testing.T) {
-	malas := []string{"p $ q", "p - q", "[p]", "p < q", "p ∀ q"}
+	malas := []string{"p $ q", "p - q", "[p]", "p < q", "p # q"}
 
 	for _, entrada := range malas {
 		if _, err := escanear(entrada); err == nil {
@@ -79,6 +79,13 @@ func TestParser(t *testing.T) {
 		// Probar con proposiciones compuestas
 		{"P1 & Q2", "(P1 & Q2)"},
 		{"A <-> Z", "(A <-> Z)"},
+
+		// Cuantificadores: afectan sólo a lo que tienen a la derecha
+		{"∀x Hx", "∀x Hx"},
+		{"∀x (Hx -> Mx)", "∀x (Hx -> Mx)"},
+		{"∀x Hx -> Mx", "(∀x Hx -> Mx)"},
+		{"∃x(Hx & ~Mx)", "∃x (Hx & ~Mx)"},
+		{"∀x ∃y Hy", "∀x ∃y Hy"},
 	}
 
 	for _, caso := range casos {
@@ -104,6 +111,8 @@ func TestParsearErrores(t *testing.T) {
 		"p q",    // dos variables juntas
 		"~",      // negación sin nada
 		"p <-> ", // bicondicional sin operando
+		"∀ Hx",   // cuantificador sin variable
+		"∀x",     // cuantificador sin cuerpo
 	}
 
 	for _, entrada := range malas {

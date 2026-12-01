@@ -17,6 +17,8 @@ const (
 	tokenBicondicional
 	tokenNecesario
 	tokenPosible
+	tokenParaTodo
+	tokenExiste
 	tokenParentIzq
 	tokenParentDer
 	tokenFin
@@ -87,6 +89,15 @@ func escanear(entrada string) ([]token, error) {
 
 		case r == ')':
 			tokens = append(tokens, token{tokenParentDer, ")"})
+			i++
+
+		// Cuantificadores
+		case r == '∀':
+			tokens = append(tokens, token{tokenParaTodo, "∀"})
+			i++
+
+		case r == '∃':
+			tokens = append(tokens, token{tokenExiste, "∃"})
 			i++
 
 		// Necesario []

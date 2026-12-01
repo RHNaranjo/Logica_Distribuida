@@ -20,6 +20,16 @@ type (
 	Bicondicional struct{ Antecedente, Consequente Formula }
 	Necesario     struct{ Modificada Formula }
 	Posible       struct{ Modificada Formula }
+
+	// Cuantificadores: ∀x Hx, ∃x Hx
+	ParaTodo struct {
+		Variable string
+		Cuerpo   Formula
+	}
+	Existe struct {
+		Variable string
+		Cuerpo   Formula
+	}
 )
 
 // Métodos privados para limitar
@@ -31,6 +41,8 @@ func (Condicional) esFormula()   {}
 func (Bicondicional) esFormula() {}
 func (Necesario) esFormula()     {}
 func (Posible) esFormula()       {}
+func (ParaTodo) esFormula()      {}
+func (Existe) esFormula()        {}
 
 // Devuelve nombres en orden alfabetico
 func Variables(f Formula) []string {
@@ -56,6 +68,10 @@ func recolectar(f Formula, vistas map[string]bool) {
 		recolectar(n.Modificada, vistas)
 	case Posible:
 		recolectar(n.Modificada, vistas)
+	case ParaTodo:
+		recolectar(n.Cuerpo, vistas)
+	case Existe:
+		recolectar(n.Cuerpo, vistas)
 	case Y:
 		recolectar(n.Antecedente, vistas)
 		recolectar(n.Consequente, vistas)
@@ -82,6 +98,10 @@ func Escribir(f Formula) string {
 		return "[]" + Escribir(n.Modificada)
 	case Posible:
 		return "<>" + Escribir(n.Modificada)
+	case ParaTodo:
+		return "∀" + n.Variable + " " + Escribir(n.Cuerpo)
+	case Existe:
+		return "∃" + n.Variable + " " + Escribir(n.Cuerpo)
 	case Y:
 		return fmt.Sprintf("(%s & %s)", Escribir(n.Antecedente), Escribir(n.Consequente))
 	case O:
