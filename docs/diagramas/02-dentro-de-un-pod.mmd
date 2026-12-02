@@ -1,0 +1,31 @@
+flowchart TB
+  IN(["Llamada gRPC Modulo.Resolver<br/>con un Struct, llega por mTLS"])
+
+  subgraph SRV["internal/servidor — un servidor gRPC por pod"]
+    TLS["tlsx.Servidor<br/>exige certificado de cliente<br/>TLS 1.3 como mínimo"]
+    SH["otelgrpc StatsHandler<br/>abre el span de la llamada"]
+    IC1["interceptor, al entrar<br/>lee x-peticion y el CN del certificado<br/>pone el header x-instancia"]
+    IC2["interceptor, al salir<br/>log con código, duración y trace_id"]
+  end
+
+  subgraph CTL["internal/modulos/modulo_comun.go — Controlador"]
+    C1["Struct → JSON"]
+    C2["Resolutor del módulo<br/>función inyectada al crear el controlador"]
+    C3["contador logica.resoluciones<br/>atributos modulo y ok"]
+    C4["anotar: arma el Registro<br/>con evento_id y lo publica<br/>con tope de 3 s"]
+    C5["JSON → Struct<br/>o error con código gRPC<br/>Unimplemented · InvalidArgument · Internal"]
+  end
+
+  LOGIC["Lógica del módulo<br/>diagrama 3"]
+  KAFKA[("Kafka<br/>diagrama 6")]
+  OTEL[("Colector OTLP<br/>diagrama 7")]
+  OUT(["Respuesta gRPC al middleware"])
+
+  IN --> TLS --> SH --> IC1 --> C1 --> C2
+  C2 --> LOGIC
+  LOGIC -.-> C2
+  C2 --> C3 --> C4 --> C5 --> IC2 --> OUT
+  C4 -.-> KAFKA
+  C3 -.-> OTEL
+  SH -.-> OTEL
+  IC2 -.-> OTEL

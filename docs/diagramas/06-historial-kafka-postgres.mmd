@@ -1,0 +1,31 @@
+flowchart LR
+  subgraph POD["Pods del módulo — cada uno es productor y consumidor"]
+    CTL["Controlador.anotar<br/>Registro con evento_id UUID"]
+    PROD["kafka.Writer<br/>llave = nombre del pod<br/>espera el acuse de Kafka"]
+    CONS["Gorutina consumidora<br/>grupo historial-modulo"]
+  end
+
+  subgraph KF["Kafka — un broker KRaft"]
+    TOP["Tópico historial.modulo<br/>3 particiones"]
+  end
+
+  subgraph PG["Postgres — una sola base"]
+    TAB[("Tabla historial<br/>evento_id UNIQUE")]
+  end
+
+  CTL -- "1. Registro en JSON" --> PROD
+  PROD -- "2. el hash de la llave<br/>elige la partición" --> TOP
+  TOP -- "3. el grupo reparte las<br/>particiones entre los pods" --> CONS
+  CONS -- "4. INSERT ... ON CONFLICT<br/>evento_id DO NOTHING" --> TAB
+  CONS -. "5. commit del offset<br/>sólo después de guardar" .-> TOP
+
+  FALLO["Si Kafka no responde en 3 s<br/>se registra el error y la resolución<br/>igual se contesta"]
+  PROD -.-> FALLO
+
+  subgraph LEE["Lectura del historial"]
+    UI["Navegador<br/>GET /api/modulo/historial"]
+    MW["middleware<br/>gRPC Modulo.Historial"]
+    LST["Repo.Listar<br/>últimos N, máximo 200"]
+    UI --> MW --> LST
+  end
+  LST --> TAB

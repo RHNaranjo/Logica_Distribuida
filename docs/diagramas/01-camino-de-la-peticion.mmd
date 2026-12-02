@@ -1,0 +1,28 @@
+flowchart LR
+  U["Navegador<br/>React SPA"]
+
+  subgraph VM["Clúster minikube — VM QEMU/KVM"]
+    GW["nginx-gateway<br/>:8000"]
+    FE["frontend<br/>:3000 · sirve la SPA"]
+    MW["middleware<br/>:8080 · traduce HTTP a gRPC"]
+    DNS[("DNS de Kubernetes<br/>Service headless del módulo")]
+    ERR["Si algo falla<br/>InvalidArgument → 400<br/>Unavailable → 503<br/>DeadlineExceeded → 504<br/>otro → 502"]
+
+    subgraph MOD["Deployment del módulo pedido — 3 pods"]
+      PA["pod A"]
+      PB["pod B<br/>elegido por round_robin<br/>ver diagramas 2 y 3"]
+      PC["pod C"]
+    end
+  end
+
+  U -- "0. GET /" --> GW
+  GW -- "0b. proxy de /" --> FE
+  U -- "1. POST /api/modulo/resolver<br/>cuerpo JSON" --> GW
+  GW -- "2. proxy de /api/" --> MW
+  MW -- "3. ¿IPs del módulo?<br/>sólo al abrir o renovar conexión" --> DNS
+  DNS -. "3b. una IP por pod listo" .-> MW
+  MW == "4. gRPC Modulo.Resolver<br/>mTLS · TLS 1.3" ==> PB
+  PB -. "5. Struct + header x-instancia" .-> MW
+  MW -. "6. JSON con instancia y resultado<br/>X-Instancia · X-Peticion" .-> GW
+  GW -. "7. respuesta con X-Nodo<br/>nginx → middleware → pod" .-> U
+  MW -.-> ERR

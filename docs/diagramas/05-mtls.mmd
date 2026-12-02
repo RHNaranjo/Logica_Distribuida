@@ -1,0 +1,36 @@
+flowchart LR
+  subgraph GEN["1. Generar — make certificados"]
+    CA["CA propia LogicaCA<br/>ca.key y ca.crt, 10 años"]
+    CERT["Un certificado por servicio<br/>tablas · mundos · deduccion · middleware<br/>SAN: nombre, nombre.default.svc.cluster.local, localhost"]
+    CA -- "firma" --> CERT
+  end
+
+  subgraph SEC["2. Guardar — make secretos"]
+    SCR["Un Secret por servicio<br/>tablas-tls · mundos-tls · deduccion-tls · middleware-tls<br/>cada uno con tls.crt, tls.key y ca.crt"]
+  end
+
+  subgraph MNT["3. Montar — Deployment"]
+    VOL["Volumen de sólo lectura<br/>/etc/ssl/certs/grpc"]
+  end
+
+  CERT --> SCR --> VOL
+
+  subgraph HS["4. Handshake — cada conexión nueva"]
+    CL["middleware — tlsx.Cliente<br/>ServerName = tablas<br/>RootCAs = ca.crt"]
+    SV["módulo — tlsx.Servidor<br/>RequireAndVerifyClientCert<br/>ClientCAs = ca.crt · TLS 1.3"]
+    CL -- "a. ClientHello" --> SV
+    SV -- "b. certificado del servidor" --> CL
+    CL -- "c. verifica: ¿firmado por la CA?<br/>¿tablas está en el SAN?" --> CL
+    CL -- "d. certificado del cliente" --> SV
+    SV -- "e. verifica: ¿firmado por la CA?" --> SV
+    SV -- "f. canal cifrado y autenticado" --> CL
+  end
+
+  VOL --> CL
+  VOL --> SV
+
+  CL == "g. llamada gRPC Resolver" ==> SV
+  SV -.-> LG["Log del módulo<br/>cliente = middleware<br/>el CN del certificado"]
+
+  RECH["Se rechaza en el handshake<br/>sin certificado de cliente<br/>certificado de otra CA<br/>ServerName fuera del SAN"]
+  HS -.-> RECH

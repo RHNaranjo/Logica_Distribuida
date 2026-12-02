@@ -1,0 +1,49 @@
+flowchart TB
+  subgraph COMUN["Parser común — internal/formula"]
+    LEX["lexer.go<br/>texto → tokens"]
+    PAR["parser.go · descenso recursivo<br/>de más débil a más fuerte:<br/>#60;-#62; · -#62; · | · & · ~ [] #60;#62;"]
+    AST["AST<br/>Variable · No · Y · O · Condicional · Bicondicional<br/>Necesario · Posible · ParaTodo · Existe"]
+    LEX --> PAR --> AST
+  end
+
+  subgraph TAB["Módulo tablas — internal/modulos/tablas"]
+    T0(["Entrada: formula"])
+    T1["Variables en orden alfabético<br/>máximo 10"]
+    T2["2^n renglones<br/>los bits de un contador"]
+    T3["formula.Evaluar por renglón"]
+    T4["Clasificar<br/>tautología · contradicción · contingencia"]
+    T5(["Salida: variables, renglones, clasificacion"])
+    T0 --> T1 --> T2 --> T3 --> T4 --> T5
+  end
+
+  subgraph MUN["Módulo mundos — internal/modulos/mundos + internal/kripke"]
+    M0(["Entrada: num_mundos, relaciones,<br/>valuaciones y formula"])
+    M1["kripke.ConstruirModelo<br/>lee #60;0,1#62; y {0 | p, ~q}"]
+    M2["Subfórmulas sin repetir<br/>de adentro hacia afuera"]
+    M3["Una goroutine por mundo<br/>sync.WaitGroup, sin mutex"]
+    M4["kripke.Evaluar en el mundo w<br/>[] = en todos los sucesores<br/>#60;#62; = en alguno"]
+    M5(["Salida: una columna por subfórmula<br/>y la traza de cada mundo"])
+    M0 --> M1 --> M3
+    M2 --> M3 --> M4 --> M5
+  end
+
+  subgraph DED["Módulo deduccion — internal/modulos/deduccion"]
+    D0(["Entrada: premisas, conclusion y pasos"])
+    D1["Revisar cada paso en orden"]
+    D2{"¿Qué regla cita?"}
+    D3["PREMISA<br/>debe estar entre las premisas"]
+    D4["MP · MT · SH · SD · CONJ<br/>SIMP · AD · DN · IU · IE<br/>compara el patrón con los pasos citados"]
+    D5["IE exige una constante nueva"]
+    D6["El último paso debe ser la conclusión"]
+    D7(["Salida: valida, motivo y veredicto por paso"])
+    D0 --> D1 --> D2
+    D2 -- "PREMISA" --> D3 --> D6
+    D2 -- "otra regla" --> D4 --> D5 --> D6 --> D7
+  end
+
+  T0 --> LEX
+  M0 --> LEX
+  D0 --> LEX
+  AST --> T1
+  AST --> M2
+  AST --> D1

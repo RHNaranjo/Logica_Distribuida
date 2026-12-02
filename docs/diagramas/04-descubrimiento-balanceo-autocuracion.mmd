@@ -1,0 +1,47 @@
+flowchart TB
+  subgraph REP["A. Mantener tres pods"]
+    DEP["Deployment tablas<br/>replicas: 3"]
+    RS["ReplicaSet<br/>cuenta pods vivos y crea los que falten"]
+    PODS["Pods tablas<br/>NOMBRE_INSTANCIA = nombre del pod"]
+    DEP --> RS --> PODS
+  end
+
+  subgraph DESC["B. Publicar quién está listo"]
+    RP["readinessProbe tcpSocket :9011<br/>cada 5 s"]
+    EP["Endpoints del Service<br/>sólo pods listos"]
+    SVC["Service tablas<br/>clusterIP: None, headless"]
+    DNSS[("DNS del clúster<br/>un registro A por pod listo")]
+    PODS --> RP --> EP --> SVC --> DNSS
+  end
+
+  subgraph CLI["C. Balancear en el cliente — middleware"]
+    R["Resolver dns:///tablas:9011"]
+    RR["round_robin<br/>una subconexión por IP"]
+    RPC["Cada RPC usa la siguiente subconexión"]
+    DNSS --> R --> RR --> RPC
+  end
+
+  RPC == "gRPC con mTLS" ==> PODS
+  MAXAGE["Servidor: MaxConnectionAge 30 s<br/>cierra la conexión y el cliente vuelve a preguntar al DNS"]
+  MAXAGE -.-> R
+
+  subgraph SANA["D. Autocuración y escalado"]
+    F1["kubectl delete pod<br/>o el pod se cae"]
+    F2["El ReplicaSet ve 2 de 3 y crea uno nuevo"]
+    F3["El pod nuevo pasa readiness<br/>y entra a Endpoints y al DNS"]
+    F4["El middleware lo ve al renovar<br/>la conexión, en menos de 30 s"]
+    F1 --> F2 --> F3 --> F4
+    ESC["kubectl scale --replicas=5<br/>sigue el mismo camino"]
+    ESC --> F2
+  end
+  F2 -.-> RS
+  F4 -.-> R
+
+  subgraph EST["E. Panel de estado — GET /api/estado"]
+    E1["LookupHost del Service headless<br/>una IP por pod"]
+    E2["grpc.health.v1 Check a cada IP<br/>con mTLS y el ServerName del módulo"]
+    E3["Lista instancia, sana y atendidas<br/>el frontend la pide cada 3 s"]
+    E1 --> E2 --> E3
+  end
+  DNSS --> E1
+  E2 -.-> PODS

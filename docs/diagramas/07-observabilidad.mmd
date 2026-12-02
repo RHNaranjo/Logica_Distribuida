@@ -1,0 +1,33 @@
+flowchart LR
+  subgraph APP["Cada proceso Go — observabilidad.Iniciar"]
+    TR["Trazas<br/>otelhttp en el middleware<br/>otelgrpc en cliente y servidor"]
+    ME["Métricas<br/>duración y conteo de RPC<br/>y logica.resoluciones<br/>se mandan cada 10 s"]
+    LO["Logs<br/>slog con dos destinos<br/>stdout y otelslog<br/>cada línea lleva el trace_id"]
+  end
+
+  PROP["El traceparent viaja en la metadata gRPC<br/>middleware → módulo<br/>y por eso es una sola traza"]
+  TR -.-> PROP
+
+  subgraph COL["Pod observabilidad — grafana/otel-lgtm"]
+    OTLP["Colector OpenTelemetry<br/>OTLP sobre gRPC :4317"]
+    TEMPO["Tempo<br/>trazas"]
+    PROM["Prometheus<br/>métricas"]
+    LOKI["Loki<br/>logs"]
+    GRAF["Grafana :3000"]
+    OTLP --> TEMPO
+    OTLP --> PROM
+    OTLP --> LOKI
+    TEMPO --> GRAF
+    PROM --> GRAF
+    LOKI --> GRAF
+  end
+
+  TR -- "spans" --> OTLP
+  ME -- "métricas" --> OTLP
+  LO -- "logs" --> OTLP
+  LO -. "mismo texto" .-> KL["kubectl logs"]
+
+  USR["Tú: make grafana<br/>y abres localhost:3000"]
+  GRAF --> USR
+  Q["Explore → Tempo: la traza completa<br/>Explore → Prometheus: sum by modulo de rate de logica_resoluciones_total<br/>Explore → Loki: service_name='tablas'<br/>del log a su traza con el trace_id"]
+  USR -.-> Q

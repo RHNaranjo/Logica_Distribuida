@@ -1,0 +1,29 @@
+flowchart TB
+  START(["./instalar.sh"]) --> SO{"¿Sistema operativo?"}
+  SO -- "macOS" --> MAC["brew install qemu socket_vmnet minikube<br/>kubectl openssl grpcurl<br/>sudo brew services start socket_vmnet<br/>DRIVER=qemu"]
+  SO -- "Fedora" --> FED["dnf @virtualization<br/>minikube y kubectl desde su sitio oficial<br/>usuario en el grupo libvirt<br/>DRIVER=kvm2"]
+  MAC --> ENV["Crea .env desde .env.example<br/>si no existe"]
+  FED --> ENV
+  ENV --> TODO["make todo DRIVER=..."]
+
+  subgraph MK["make todo"]
+    M1["1. cluster<br/>minikube start --memory=6g --cpus=4"]
+    M2["2. certificados<br/>certs.sh crea certs/ si no existe"]
+    M3["3. imagen<br/>minikube image build -t logica:local"]
+    M4["4. desplegar<br/>config + secretos + kubectl apply -f k8s/"]
+    M5["5. reiniciar<br/>rollout restart de los 5 Deployments propios"]
+    M6["6. kubectl wait<br/>available en todos, máximo 5 min"]
+    M1 --> M2 --> M3 --> M4 --> M5 --> M6
+  end
+  TODO --> M1
+
+  subgraph IMG["Qué construye el Dockerfile"]
+    I1["Etapa web<br/>node 22 · npm run build"]
+    I2["Etapa constructor<br/>golang 1.26 · 5 binarios<br/>mundos tablas deduccion middleware frontend"]
+    I3["Etapa final alpine<br/>una sola imagen con los 5 binarios y /app/web<br/>el command de cada Deployment elige cuál corre"]
+    I1 --> I3
+    I2 --> I3
+  end
+  M3 -.-> IMG
+
+  M6 --> FIN(["make abrir → localhost:8000<br/>make grafana → localhost:3000"])
