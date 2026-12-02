@@ -41,6 +41,24 @@ imagen:
 reiniciar:
 	kubectl rollout restart deployment/tablas deployment/mundos deployment/deduccion deployment/middleware deployment/frontend
 
+# Borrar N pods de un módulo para ver cómo el ReplicaSet los recrea
+# Uso: make tirar MODULO=tablas N=2
+MODULO ?=
+N ?= 1
+
+tirar:
+	@case "$(MODULO)" in mundos|tablas|deduccion) ;; *) echo "Uso: make tirar MODULO=<mundos|tablas|deduccion> N=<1-3>"; exit 1 ;; esac
+	@case "$(N)" in 1|2|3) ;; *) echo "N debe ser 1, 2 o 3 (cada módulo tiene 3 pods)"; exit 1 ;; esac
+	@lista=$$(kubectl get pods -l app=$(MODULO) --no-headers) || exit 1; \
+	pods=$$(printf '%s\n' "$$lista" | awk '$$3 == "Running" { print "pod/" $$1 }' | head -n $(N)); \
+	if [ -z "$$pods" ]; then echo "No hay pods de $(MODULO) en Running"; exit 1; fi; \
+	echo "Tirando:" $$pods; \
+	kubectl delete --wait=false $$pods; \
+	echo; \
+	kubectl get pods -l app=$(MODULO); \
+	echo; \
+	echo "Para verlos reaparecer: kubectl get pods -l app=$(MODULO) -w"
+
 # Abrir grafana en localhost:3000
 grafana:
 	kubectl port-forward svc/observabilidad 3000:3000
