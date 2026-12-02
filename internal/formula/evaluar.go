@@ -131,9 +131,9 @@ func ConstruirTabla(f Formula) (Tabla, error) {
 	}
 
 	// Sacar las subfórmulas que tendrán su propia columna (q -> r, luego p & (q -> r))
-	subs := subformulas(f, nil, make(map[string]bool))
+	subs := Subformulas(f)
 	for _, sub := range subs {
-		tabla.Columnas = append(tabla.Columnas, sinParentesis(Escribir(sub)))
+		tabla.Columnas = append(tabla.Columnas, SinParentesis(Escribir(sub)))
 	}
 
 	verdaderos := 0
@@ -189,12 +189,21 @@ func ConstruirTabla(f Formula) (Tabla, error) {
 	return tabla, nil
 }
 
+// Subfórmulas que no son variables, de adentro hacia afuera y sin repetir (también las usa mundos)
+func Subformulas(f Formula) []Formula {
+	return subformulas(f, nil, make(map[string]bool))
+}
+
 // Juntar las subfórmulas que no son variables, de adentro hacia afuera y sin repetir
 func subformulas(f Formula, lista []Formula, vistas map[string]bool) []Formula {
 	switch n := f.(type) {
 	case Variable:
 		return lista
 	case No:
+		lista = subformulas(n.Modificada, lista, vistas)
+	case Necesario:
+		lista = subformulas(n.Modificada, lista, vistas)
+	case Posible:
 		lista = subformulas(n.Modificada, lista, vistas)
 	case Y:
 		lista = subformulas(n.Antecedente, lista, vistas)
@@ -221,7 +230,7 @@ func subformulas(f Formula, lista []Formula, vistas map[string]bool) []Formula {
 }
 
 // Quitar el paréntesis de afuera para el encabezado: "(q -> r)" -> "q -> r"
-func sinParentesis(texto string) string {
+func SinParentesis(texto string) string {
 	if strings.HasPrefix(texto, "(") && strings.HasSuffix(texto, ")") {
 		return texto[1 : len(texto)-1]
 	}

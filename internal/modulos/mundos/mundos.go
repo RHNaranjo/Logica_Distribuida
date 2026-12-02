@@ -3,6 +3,7 @@ package mundos
 import (
 	"encoding/json"
 	"fmt"
+	"sync"
 
 	"logica/internal/formula"
 	"logica/internal/kripke"
@@ -19,19 +20,22 @@ type Entrada struct {
 	Relaciones  string `json:"relaciones"`
 	Valuaciones string `json:"valuaciones"`
 	Formula     string `json:"formula"`
-	Mundo       int    `json:"mundo"`
+}
+
+// Una columna de la tabla: una subfórmula y su valor en cada mundo
+type Columna struct {
+	Formula string `json:"formula"`
+	Valores []bool `json:"valores"` // posición = número de mundo
 }
 
 // Lo que regresa el módulo
 type Salida struct {
-	Formula     string   `json:"formula"`
-	Mundo       int      `json:"mundo"`
-	Resultado   bool     `json:"resultado"`
-	VerdaderaEn []int    `json:"verdadera_en"` // mundos donde se cumple
-	Traza       []string `json:"traza"`
+	Formula  string     `json:"formula"`
+	Columnas []Columna  `json:"columnas"` // la última es la fórmula completa
+	Trazas   [][]string `json:"trazas"`   // la traza de la fórmula completa en cada mundo
 }
 
-// Armar el modelo, leer la fórmula y evaluarla desde el mundo pedido
+// Armar el modelo, leer la fórmula y evaluarla en todos los mundos
 func Resolver(entrada json.RawMessage) (any, error) {
 	var e Entrada
 
@@ -53,29 +57,58 @@ func Resolver(entrada json.RawMessage) (any, error) {
 		return nil, err
 	}
 
-	resultado, traza, err := kripke.Evaluar(modelo, f, e.Mundo)
-	if err != nil {
-		return nil, err
+	// Columnas: primero las variables, luego las subfórmulas de adentro hacia afuera
+	var subs []formula.Formula
+	for _, nombre := range formula.Variables(f) {
+		subs = append(subs, formula.Variable{Nombre: nombre})
+	}
+	subs = append(subs, formula.Subformulas(f)...)
+
+	// Dejar listo el lugar de cada mundo antes de arrancar
+	salida := Salida{
+		Formula: formula.Escribir(f),
+		Trazas:  make([][]string, modelo.NumMundos),
+	}
+	for _, sub := range subs {
+		salida.Columnas = append(salida.Columnas, Columna{
+			Formula: formula.SinParentesis(formula.Escribir(sub)),
+			Valores: make([]bool, modelo.NumMundos),
+		})
 	}
 
-	// Revisar los demás mundos, sin su traza
-	verdaderaEn := []int{}
-	for w := 0; w < modelo.NumMundos; w++ {
-		v, _, err := kripke.Evaluar(modelo, f, w)
+	// Evaluar todos los mundos a la vez: una goroutine por mundo
+	errs := make([]error, modelo.NumMundos)
+	var wg sync.WaitGroup
+
+	for w := range modelo.NumMundos {
+		wg.Go(func() {
+			errs[w] = evaluarMundo(modelo, subs, w, &salida)
+		})
+	}
+
+	wg.Wait()
+
+	// Basta con reportar el primer error
+	for _, err := range errs {
 		if err != nil {
 			return nil, err
 		}
-
-		if v {
-			verdaderaEn = append(verdaderaEn, w)
-		}
 	}
 
-	return Salida{
-		Formula:     formula.Escribir(f),
-		Mundo:       e.Mundo,
-		Resultado:   resultado,
-		VerdaderaEn: verdaderaEn,
-		Traza:       traza,
-	}, nil
+	return salida, nil
+}
+
+// Llenar el renglón de un mundo; cada goroutine escribe sólo en la posición w
+func evaluarMundo(m kripke.Modelo, subs []formula.Formula, w int, s *Salida) error {
+	for j, sub := range subs {
+		v, traza, err := kripke.Evaluar(m, sub, w)
+		if err != nil {
+			return err
+		}
+
+		s.Columnas[j].Valores[w] = v
+		s.Trazas[w] = traza // se queda la de la última columna: la fórmula completa
+	}
+
+	return nil
 }

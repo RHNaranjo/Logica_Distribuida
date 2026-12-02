@@ -2,7 +2,9 @@ import { useState } from "react";
 
 import { Navbar, type Seccion } from "./componentes/Navbar";
 import { PanelEstado } from "./componentes/PanelEstado";
-import { PanelModulo } from "./componentes/PanelModulo";
+import { PanelDeduccion } from "./componentes/PanelDeduccion";
+import { PanelMundos } from "./componentes/PanelMundos";
+import { PanelTablas } from "./componentes/PanelTablas";
 import { modulos } from "./modulos";
 
 // Secciones de los backends
@@ -28,9 +30,15 @@ export default function App() {
             </p>
             <PanelEstado />
           </>
-        ) : modulo ? (
-          <PanelModulo modulo={modulo} />
-        ) : null}
+        ) : (
+          // Cada módulo tiene su propio panel
+          <>
+            <p className="text-sm text-slate-600">{modulo?.descripcion}</p>
+            {activa === "tablas" && <PanelTablas />}
+            {activa === "mundos" && <PanelMundos />}
+            {activa === "deduccion" && <PanelDeduccion />}
+          </>
+        )}
       </main>
     </div>
   );

@@ -15,7 +15,8 @@ export function PanelEstado() {
         const resp = await pedir<Estado>("/api/estado");
         if (!vivo) return;
 
-        setEstado(resp.datos);
+        // Un error trae {"error": ...} o texto, no la lista de pods
+        setEstado(resp.ok ? resp.datos : null);
         setError(resp.ok ? null : `El middleware respondió ${resp.estado}`);
       } catch {
         if (!vivo) return;

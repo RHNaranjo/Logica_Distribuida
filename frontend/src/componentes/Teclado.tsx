@@ -1,13 +1,13 @@
-import type { Tecla, Teclado as DatosTeclado } from "../teclados";
+import type { Tecla } from "../teclados";
 
 type Props = {
-  teclado: DatosTeclado;
+  filas: Tecla[][];
   onInsertar: (texto: string) => void;
   onBorrar: () => void;
   onResolver: () => void;
 };
 
-export function Teclado({ teclado, onInsertar, onBorrar, onResolver }: Props) {
+export function Teclado({ filas, onInsertar, onBorrar, onResolver }: Props) {
   function click(tecla: Tecla) {
     if (tecla.accion === "borrar") {
       onBorrar();
@@ -25,7 +25,7 @@ export function Teclado({ teclado, onInsertar, onBorrar, onResolver }: Props) {
 
   return (
     <div className="space-y-2">
-      {teclado.filas.map((fila, i) => (
+      {filas.map((fila, i) => (
         <div key={i} className="flex flex-wrap gap-1">
           {fila.map((tecla) => (
             <button
